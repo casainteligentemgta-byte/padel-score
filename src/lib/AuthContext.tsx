@@ -8,6 +8,7 @@ import { isAdminAccess } from '@/lib/adminAccess';
 import type { AppUser } from '@/lib/types/auth';
 import { CURRENT_TERMS_VERSION } from '@/lib/legal/termsVersion';
 import { validateSignupPassword } from '@/lib/authValidators';
+import { canMarkInCanchaFromAuth } from '@/lib/markerAccess';
 import { getPasswordRecoveryRedirectUrl, getPublicSiteUrl } from '@/lib/brand';
 import { syncAuthSessionCookie } from '@/lib/authSessionCookie';
 
@@ -360,9 +361,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const isPlayer = !!(profile?.role === ROLES.PLAYER);
     const isMarker = !!(profile?.role === ROLES.MARKER);
     const markerCanchas: string[] = isMarker && Array.isArray(profile?.markerCanchas) ? profile.markerCanchas : [];
-    // En este entorno, cualquier usuario autenticado (incluido tu usuario actual) puede ver/usar el marker en cualquier cancha.
     const canMarkInCancha = (canchaId: string) =>
-        !!user || isAdmin || (isMarker && markerCanchas.includes(canchaId));
+        canMarkInCanchaFromAuth({
+            isAdmin,
+            role: profile?.role,
+            markerCanchas,
+            canchaId,
+        });
     const refreshProfile = async () => {
         if (user?.uid) await fetchProfile(user.uid);
     };

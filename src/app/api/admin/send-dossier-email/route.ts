@@ -4,6 +4,7 @@ import { Resend } from 'resend';
 import { requireRole } from '@/lib/authServerSupabase';
 import { DossierShareEmail, DOSSIER_SHARE_EMAIL_SUBJECT } from '@/emails/DossierShareEmail';
 import { driveDossierUrls } from '@/lib/driveDossier';
+import { getResendFromEmail } from '@/lib/resendFrom';
 
 function getBearer(req: Request): string | null {
   const a = req.headers.get('authorization');
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
   const recipientName = typeof body.recipientName === 'string' ? body.recipientName.trim() : 'Hola';
 
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'Smart Padel <onboarding@resend.dev>';
+  const fromEmail = getResendFromEmail();
   if (!apiKey) {
     return NextResponse.json({ error: 'RESEND_API_KEY no configurada' }, { status: 500 });
   }

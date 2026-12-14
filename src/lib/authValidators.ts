@@ -10,29 +10,25 @@ export type SignupPasswordRequirement = {
   test: (password: string) => boolean;
 };
 
-/** Una sola regla de registro: 8-16, mayúscula, minúscula, número y especial. */
+/** Registro / nueva clave: 8–72, al menos una letra y un número. Login de cuentas viejas sigue en isValidPassword. */
 export const SIGNUP_PASSWORD_REQUIREMENTS: SignupPasswordRequirement[] = [
-  { label: '8-16 caracteres', test: (p) => p.length >= 8 && p.length <= 16 },
-  { label: 'Mayúscula y minúscula', test: (p) => /[a-z]/.test(p) && /[A-Z]/.test(p) },
-  { label: 'Un número (0-9)', test: (p) => /[0-9]/.test(p) },
-  { label: 'Carácter especial', test: (p) => /[^a-zA-Z0-9]/.test(p) },
+  { label: 'Mínimo 8 caracteres (máx. 72)', test: (p) => p.length >= 8 && p.length <= 72 },
+  { label: 'Al menos una letra', test: (p) => /[A-Za-zÀ-ÿ]/.test(p) },
+  { label: 'Al menos un número', test: (p) => /[0-9]/.test(p) },
 ];
 
+export const PASSWORD_RECOVERY_SENT_MESSAGE =
+  'Te enviamos un correo con un enlace para crear tu nueva clave. Revisa también la carpeta de spam.';
+
 export const validateSignupPassword = (password: string): { valid: boolean; error?: string } => {
-  if (password.length < 8 || password.length > 16) {
-    return { valid: false, error: 'Debe tener entre 8 y 16 caracteres' };
+  if (typeof password !== 'string' || password.length < 8 || password.length > 72) {
+    return { valid: false, error: 'Debe tener entre 8 y 72 caracteres' };
   }
-  if (!/[a-z]/.test(password)) {
-    return { valid: false, error: 'Debe contener al menos una letra minúscula' };
-  }
-  if (!/[A-Z]/.test(password)) {
-    return { valid: false, error: 'Debe contener al menos una letra mayúscula' };
+  if (!/[A-Za-zÀ-ÿ]/.test(password)) {
+    return { valid: false, error: 'Debe contener al menos una letra' };
   }
   if (!/[0-9]/.test(password)) {
     return { valid: false, error: 'Debe contener al menos un número' };
-  }
-  if (!/[^a-zA-Z0-9]/.test(password)) {
-    return { valid: false, error: 'Debe contener al menos un carácter especial (ej. - _ @ # $)' };
   }
   return { valid: true };
 };

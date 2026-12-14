@@ -6,6 +6,8 @@
  */
 
 import { NextResponse } from 'next/server';
+import { isServerAdminAccess } from '@/lib/adminAccess';
+import { mayWriteMatchScore } from '@/lib/markerAccess';
 import {
     getAuthUser,
     getAuthUserWithRole,
@@ -114,6 +116,54 @@ export async function requireAdmin(req: Request): Promise<AuthUserWithRole | Nex
 /** Sesión válida + admin, marker o staff. */
 export async function requireAdminOrStaff(req: Request): Promise<AuthUserWithRole | NextResponse> {
     return requireRole(req, STAFF_ROLES);
+}
+
+/**
+ * Escritura de marcador / pizarra: admin (rol o ADMIN_EMAILS), marker asignado a esa cancha,
+ * o dueño del torneo si se pasa `tournamentOwnerId`.
+ */
+export async function requireMarkerCanchaAccess(
+    req: Request,
+    canchaId: string,
+    opts?: { tournamentOwnerId?: string | null }
+): Promise<AuthUserWithRole | NextResponse> {
+    if (!isAuthConfiguredForGuard()) {
+        return NextResponse.json(
+            { error: 'Error de configuración del servidor: faltan variables de Supabase.' },
+            { status: 500 }
+        );
+    }
+    const user = await getAuthUserWithRole(req);
+    if (!user) {
+        return NextResponse.json(
+            { error: 'No autorizado. Debes iniciar sesión para realizar esta acción.' },
+            { status: 401 }
+        );
+    }
+    const isAdmin = isServerAdminAccess(user.role, user.email);
+    const allowed = mayWriteMatchScore({
+        isAdmin,
+        role: user.role,
+        markerCanchas: user.markerCanchas,
+        canchaId,
+        userId: user.uid,
+        tournamentOwnerId: opts?.tournamentOwnerId,
+        email: user.email,
+    });
+    if (!allowed) {
+        return NextResponse.json(
+            { error: 'No autorizado para marcar en esta cancha.' },
+            { status: 403 }
+        );
+    }
+    return user;
+}
+
+function isAuthConfiguredForGuard(): boolean {
+    return Boolean(
+        process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()
+    );
 }
 
 /** Cron Vercel: Authorization Bearer CRON_SECRET. */

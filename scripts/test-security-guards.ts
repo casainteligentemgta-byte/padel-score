@@ -13,6 +13,9 @@ import {
   toCaracasDateString,
 } from '../src/lib/caracasTime';
 import { validateSignupPassword } from '../src/lib/authValidators';
+import { AUTH_LINK_EXPIRED_MESSAGE, getAuthErrorMessage } from '../src/lib/authErrorMessages';
+import { DEFAULT_RESEND_FROM_EMAIL, getResendFromEmail } from '../src/lib/resendFrom';
+import { canMarkInCanchaFromAuth, mayWriteMatchScore } from '../src/lib/markerAccess';
 import { timingSafeEqualString } from '../src/lib/apiGuard';
 import { isAdminAccess, isLegacyAdminEmail, isServerAdminAccess } from '../src/lib/adminAccess';
 import { ACCESS_TOKEN_COOKIE, getAccessTokenFromRequest } from '../src/lib/authCookie';
@@ -215,12 +218,49 @@ run('reserva de invitación 2h con timestamp naive UTC', () => {
   assert.equal(invitationExpiryMs({ created_at: created }), Date.parse('2026-11-04T20:00:00Z'));
 });
 
-run('contraseña de registro unificada 8-16 con complejidad', () => {
-  assert.equal(validateSignupPassword('Abc1!xxx').valid, true);
-  assert.equal(validateSignupPassword('abc1!xxx').valid, false);
+run('contraseña de registro 8-72 con letra y número', () => {
+  assert.equal(validateSignupPassword('clave123').valid, true);
+  assert.equal(validateSignupPassword('abc1!xxx').valid, true);
+  assert.equal(validateSignupPassword('Abcdefghijklmno1!').valid, true);
   assert.equal(validateSignupPassword('Abcdefgh').valid, false);
+  assert.equal(validateSignupPassword('12345678').valid, false);
   assert.equal(validateSignupPassword('Ab1!x').valid, false);
-  assert.equal(validateSignupPassword('Abcdefghijklmno1!').valid, false);
+  assert.equal(validateSignupPassword('a'.repeat(73) + '1').valid, false);
+});
+
+run('migración 079 no toca SELECT público de pizarra', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sql = readFileSync(
+    join(here, '../supabase/migrations/079_pizarra_marker_cancha_write.sql'),
+    'utf8'
+  );
+  assert.match(sql, /can_write_marker_cancha/);
+  assert.match(sql, /SELECT sigue público/);
+  assert.doesNotMatch(sql, /DROP POLICY IF EXISTS "pizarra_cancha_select_public"/);
+  assert.doesNotMatch(sql, /DROP POLICY IF EXISTS "pizarra_cancha_state_select_public"/);
+});
+
+run('marcador solo admin o marker de esa cancha', () => {
+  assert.equal(canMarkInCanchaFromAuth({ isAdmin: false, role: 'player', canchaId: 'cancha_1' }), false);
+  assert.equal(canMarkInCanchaFromAuth({ isAdmin: true, role: 'player', canchaId: 'cancha_1' }), true);
+  assert.equal(
+    canMarkInCanchaFromAuth({ isAdmin: false, role: 'marker', markerCanchas: ['cancha_2'], canchaId: 'cancha_1' }),
+    false
+  );
+  assert.equal(
+    canMarkInCanchaFromAuth({ isAdmin: false, role: 'marker', markerCanchas: ['cancha_1'], canchaId: '1' }),
+    true
+  );
+  assert.equal(
+    mayWriteMatchScore({
+      isAdmin: false,
+      role: 'player',
+      canchaId: 'cancha_1',
+      userId: 'u1',
+      tournamentOwnerId: 'u1',
+    }),
+    true
+  );
 });
 
 run('migración 076 fuerza pending en INSERT', () => {
@@ -232,6 +272,48 @@ run('migración 076 fuerza pending en INSERT', () => {
   assert.match(sql, /ALTER COLUMN payment_status SET DEFAULT 'pending'/);
   assert.match(sql, /inscriptions_force_manual_pending/);
   assert.match(sql, /BEFORE INSERT ON public.inscriptions/);
+});
+
+run('reset-password verifica token_hash para recovery cross-device', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const src = readFileSync(join(here, '../src/app/reset-password/page.tsx'), 'utf8');
+  assert.match(src, /token_hash/);
+  assert.match(src, /verifyOtp/);
+  assert.match(src, /type:\s*'recovery'/);
+  assert.match(src, /exchangeCodeForSession/);
+  assert.match(src, /access_token/);
+});
+
+run('enlace de auth vencido o usado se traduce al español', () => {
+  assert.equal(
+    getAuthErrorMessage({ message: 'Email link is invalid or has expired' }),
+    AUTH_LINK_EXPIRED_MESSAGE
+  );
+  assert.equal(
+    getAuthErrorMessage({ code: 'otp_expired', message: 'Token has expired or is invalid' }),
+    AUTH_LINK_EXPIRED_MESSAGE
+  );
+  assert.equal(
+    getAuthErrorMessage({ code: 'flow_state_not_found', message: 'PKCE code verifier not found' }),
+    AUTH_LINK_EXPIRED_MESSAGE
+  );
+  assert.equal(getAuthErrorMessage({ message: 'Invalid login credentials' }), 'Email o contraseña incorrectos.');
+});
+
+run('remitente Resend no cae a onboarding@resend.dev', () => {
+  const prev = process.env.RESEND_FROM_EMAIL;
+  delete process.env.RESEND_FROM_EMAIL;
+  assert.equal(getResendFromEmail(), DEFAULT_RESEND_FROM_EMAIL);
+  assert.equal(getResendFromEmail(), 'Smartpadel <no-reply@smartpadel58.com>');
+  process.env.RESEND_FROM_EMAIL = 'Club <hola@smartpadel58.com>';
+  assert.equal(getResendFromEmail(), 'Club <hola@smartpadel58.com>');
+  if (prev === undefined) delete process.env.RESEND_FROM_EMAIL;
+  else process.env.RESEND_FROM_EMAIL = prev;
+
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sendEmail = readFileSync(join(here, '../src/app/api/send-email/route.ts'), 'utf8');
+  assert.match(sendEmail, /getResendFromEmail/);
+  assert.doesNotMatch(sendEmail, /onboarding@resend\.dev/);
 });
 
 run('recuperación de contraseña usa SITE_URL canónico', () => {

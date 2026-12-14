@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { ScheduleEngine } from '@/services/ScheduleEngine';
 import { MatchStatus } from '@/types/tournament';
-import { requireRole } from '@/lib/authServerSupabase';
+import { isGuardResponse, requireAuth, requireMarkerCanchaAccess } from '@/lib/apiGuard';
 import { validateMatchBody, validateMatchId, sanitizeString } from '@/lib/apiValidation';
 import { getSupabaseServiceClient } from '@/lib/supabase/server';
 import { syncMatchOrderFields } from '@/lib/matchOrderMeta';
+import { matchCourtNumber } from '@/lib/buildPizarraCanchaFromMatch';
 
 /**
  * PATCH de partido sobre `tournament_matches` (Supabase). Prisma ya no se usa.
@@ -13,8 +14,8 @@ export async function PATCH(
     req: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
-    const authResult = await requireRole(req, ['admin', 'marker']);
-    if (authResult instanceof NextResponse) return authResult;
+    const session = await requireAuth(req);
+    if (isGuardResponse(session)) return session;
 
     const supabase = getSupabaseServiceClient();
     if (!supabase) {
@@ -47,6 +48,21 @@ export async function PATCH(
         }
 
         const current = ((existing as { data?: Record<string, unknown> }).data || {}) as Record<string, unknown>;
+        const tournamentId = String((existing as { tournament_id: string }).tournament_id);
+        const { data: trow } = await supabase
+            .from('tournaments')
+            .select('owner_id')
+            .eq('id', tournamentId)
+            .maybeSingle();
+        const authResult = await requireMarkerCanchaAccess(
+            req,
+            `cancha_${matchCourtNumber(current as { court?: number; courtIndex?: number })}`,
+            {
+                tournamentOwnerId: (trow as { owner_id?: string } | null)?.owner_id ?? null,
+            }
+        );
+        if (isGuardResponse(authResult)) return authResult;
+
         const currentStatus = String(current.status || '');
         if (currentStatus === MatchStatus.FINISHED || currentStatus === 'FINISHED') {
             return NextResponse.json(

@@ -3,7 +3,7 @@
 // Envía un correo de bienvenida vía Resend con enlace a /mi-cuenta.
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const RESEND_FROM = Deno.env.get("RESEND_FROM_EMAIL") ?? "Smart Padel <onboarding@resend.dev>";
+const RESEND_FROM = Deno.env.get("RESEND_FROM_EMAIL") ?? "Smartpadel <no-reply@smartpadel58.com>";
 const APP_URL = Deno.env.get("APP_URL") ?? "https://www.smartpadel58.com";
 
 const SUBJECT = "¡Bienvenido a Smart Padel - Tu nueva era en la pista!";

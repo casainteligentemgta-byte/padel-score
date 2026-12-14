@@ -7,7 +7,7 @@ import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { SIGNUP_PASSWORD_REQUIREMENTS, validateSignupPassword } from '@/lib/authValidators';
 import { SignupPasswordValidator } from '@/components/SignupPasswordValidator';
-import { getAuthErrorMessage } from '@/lib/authErrorMessages';
+import { AUTH_LINK_EXPIRED_MESSAGE, getAuthErrorMessage } from '@/lib/authErrorMessages';
 import BouncingBall from '@/components/BouncingBall';
 import Link from 'next/link';
 
@@ -44,11 +44,16 @@ function ResetPasswordForm() {
         const hash = parseHashParams();
         const search = new URLSearchParams(window.location.search);
         const code = search.get('code');
-        const type = search.get('type') || hash.get('type');
+        const tokenHash = search.get('token_hash') || hash.get('token_hash');
+        const type = (search.get('type') || hash.get('type') || '').toLowerCase();
+        const errorCode = search.get('error') || hash.get('error');
         const errorDescription = search.get('error_description') || hash.get('error_description');
 
-        if (errorDescription) {
-            setError(decodeURIComponent(errorDescription.replace(/\+/g, ' ')));
+        if (errorDescription || errorCode) {
+            const decoded = errorDescription
+                ? decodeURIComponent(errorDescription.replace(/\+/g, ' '))
+                : errorCode;
+            setError(getAuthErrorMessage({ code: errorCode, message: decoded }) || AUTH_LINK_EXPIRED_MESSAGE);
             setChecking(false);
             return;
         }
@@ -58,6 +63,9 @@ function ResetPasswordForm() {
                 setReady(true);
                 setChecking(false);
                 setError(null);
+                if (window.location.search || window.location.hash) {
+                    window.history.replaceState({}, '', '/reset-password');
+                }
             }
         };
 
@@ -73,8 +81,13 @@ function ResetPasswordForm() {
 
         (async () => {
             try {
-                const { data: { session: existing } } = await supabase.auth.getSession();
-                if (existing) {
+                // Cross-device: el correo de recovery trae token_hash (no hay code verifier PKCE).
+                if (tokenHash && (type === 'recovery' || !type)) {
+                    const { error: otpErr } = await supabase.auth.verifyOtp({
+                        token_hash: tokenHash,
+                        type: 'recovery',
+                    });
+                    if (otpErr) throw otpErr;
                     markReady();
                     return;
                 }
@@ -88,14 +101,19 @@ function ResetPasswordForm() {
                     markReady();
                     return;
                 }
+                const { data: { session: existing } } = await supabase.auth.getSession();
+                if (existing) {
+                    markReady();
+                    return;
+                }
                 if (!cancelled) {
                     setChecking(false);
-                    setError('El enlace de recuperación no es válido o ya expiró. Solicita uno nuevo.');
+                    setError(AUTH_LINK_EXPIRED_MESSAGE);
                 }
             } catch (e) {
                 if (!cancelled) {
                     setChecking(false);
-                    setError(getAuthErrorMessage(e) || 'No se pudo validar el enlace de recuperación.');
+                    setError(getAuthErrorMessage(e) || AUTH_LINK_EXPIRED_MESSAGE);
                 }
             }
         })();
@@ -145,12 +163,12 @@ function ResetPasswordForm() {
     }
 
     return (
-        <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#050505] px-6 py-12 text-white">
+        <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#050505] px-6 py-12 text-center text-white">
             <div className="absolute inset-0 pointer-events-none opacity-[0.03]" style={{ backgroundImage: 'linear-gradient(to right, #ccff00 1px, transparent 1px), linear-gradient(to bottom, #ccff00 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
             <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="relative z-10 w-full max-w-md"
+                className="relative z-10 mx-auto w-full max-w-md text-center"
             >
                 <h1 className="mb-2 text-center text-3xl font-black italic uppercase tracking-tighter">
                     Nueva <span className="text-padel-primary">contraseña</span>
@@ -173,7 +191,7 @@ function ResetPasswordForm() {
                         </Link>
                     </div>
                 ) : (
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-4 text-left">
                         <div className="relative">
                             <Lock className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-padel-primary/70" />
                             <input
@@ -206,7 +224,7 @@ function ResetPasswordForm() {
                         {error ? (
                             <div className="flex items-start gap-2 rounded-2xl border border-red-500/20 bg-red-500/10 p-3">
                                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-                                <p className="text-[11px] font-bold uppercase tracking-wide text-red-300">{error}</p>
+                                <p className="text-left text-sm font-bold leading-snug text-red-300">{error}</p>
                             </div>
                         ) : null}
                         <button

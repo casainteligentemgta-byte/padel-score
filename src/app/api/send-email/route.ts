@@ -4,6 +4,7 @@ import { validateEmailBody, sanitizeString } from '@/lib/apiValidation';
 import { isGuardResponse, requireAuth } from '@/lib/apiGuard';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { sendCEOMessage } from '@/lib/ceo-messenger';
+import { getResendFromEmail } from '@/lib/resendFrom';
 
 export async function POST(request: Request) {
   const auth = await requireAuth(request);
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Límite de envíos excedido. Intenta más tarde.' }, { status: 429 });
   }
   const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'Smart Padel Pro <notifications@resend.dev>';
+  const fromEmail = getResendFromEmail();
 
   if (!apiKey) {
     console.error('[send-email] RESEND_API_KEY is missing from environment variables');

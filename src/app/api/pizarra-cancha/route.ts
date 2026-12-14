@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isGuardResponse, requireAdminOrStaff } from '@/lib/apiGuard';
+import { isGuardResponse, requireAuth, requireMarkerCanchaAccess } from '@/lib/apiGuard';
 import { getSupabaseServiceClient } from '@/lib/supabase/server';
 
 function parsePositiveCourtInteger(raw: unknown): number | null {
@@ -9,8 +9,8 @@ function parsePositiveCourtInteger(raw: unknown): number | null {
 }
 
 export async function POST(req: Request) {
-    const auth = await requireAdminOrStaff(req);
-    if (isGuardResponse(auth)) return auth;
+    const session = await requireAuth(req);
+    if (isGuardResponse(session)) return session;
 
     const supabase = getSupabaseServiceClient();
     if (!supabase) {
@@ -30,6 +30,15 @@ export async function POST(req: Request) {
     if (!tournamentId?.trim() || !matchId?.trim()) {
         return NextResponse.json({ error: 'tournamentId y matchId son obligatorios' }, { status: 400 });
     }
+    const { data: trow } = await supabase
+        .from('tournaments')
+        .select('owner_id')
+        .eq('id', String(tournamentId).trim())
+        .maybeSingle();
+    const auth = await requireMarkerCanchaAccess(req, `cancha_${parsedCourt}`, {
+        tournamentOwnerId: (trow as { owner_id?: string } | null)?.owner_id ?? null,
+    });
+    if (isGuardResponse(auth)) return auth;
     const { error } = await supabase
         .from('pizarra_cancha')
         .upsert(
@@ -48,8 +57,8 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-    const auth = await requireAdminOrStaff(req);
-    if (isGuardResponse(auth)) return auth;
+    const session = await requireAuth(req);
+    if (isGuardResponse(session)) return session;
 
     const supabase = getSupabaseServiceClient();
     if (!supabase) {
@@ -65,6 +74,8 @@ export async function DELETE(req: Request) {
     if (num == null) {
         return NextResponse.json({ error: 'courtNumber debe ser un entero >= 1' }, { status: 400 });
     }
+    const auth = await requireMarkerCanchaAccess(req, `cancha_${num}`);
+    if (isGuardResponse(auth)) return auth;
     const { error } = await supabase
         .from('pizarra_cancha')
         .delete()
