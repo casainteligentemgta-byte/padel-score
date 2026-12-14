@@ -6,6 +6,7 @@ import {
 } from '@/emails/PuntitoLegalUpdateEmail';
 import { getAppBaseUrl } from '@/lib/brand';
 import { CURRENT_TERMS_VERSION } from '@/lib/legal/termsVersion';
+import { getResendFromEmail } from '@/lib/resendFrom';
 
 /**
  * Envío del email de Puntito (actualización legal).
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
   }
 
   const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'Smart Padel <onboarding@resend.dev>';
+  const fromEmail = getResendFromEmail();
   if (!apiKey) {
     return NextResponse.json({ error: 'RESEND_API_KEY no configurada' }, { status: 500 });
   }

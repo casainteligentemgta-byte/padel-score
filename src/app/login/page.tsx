@@ -74,6 +74,7 @@ export default function LoginPage() {
     const [smartConsentSavePending, setSmartConsentSavePending] = useState(false);
     const [smartConsentSaving, setSmartConsentSaving] = useState(false);
     const [holdForFicha, setHoldForFicha] = useState(false);
+    const [stayOnLogin, setStayOnLogin] = useState(false);
 
     useEffect(() => {
         if (searchParams.get('confirmed') === '1') {
@@ -86,7 +87,55 @@ export default function LoginPage() {
     }, [searchParams]);
 
     useEffect(() => {
-        if (!authLoading && user && !holdForFicha) {
+        const tokenHash = searchParams.get('token_hash');
+        const type = (searchParams.get('type') || '').toLowerCase();
+        if (!tokenHash && type !== 'recovery') return;
+
+        if (type === 'recovery') {
+            router.replace(`/reset-password${window.location.search}`);
+            return;
+        }
+        if (!tokenHash || (type !== 'signup' && type !== 'email')) return;
+
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+            setError('Supabase no está configurado.');
+            return;
+        }
+
+        let cancelled = false;
+        setStayOnLogin(true);
+        setLoading(true);
+        setError(null);
+        (async () => {
+            try {
+                const { error: otpErr } = await supabase.auth.verifyOtp({
+                    token_hash: tokenHash,
+                    type: type as 'signup' | 'email',
+                });
+                if (otpErr) throw otpErr;
+                await supabase.auth.signOut();
+                if (cancelled) return;
+                setIsLogin(true);
+                setSuccess('Correo confirmado, ya puedes entrar');
+                router.replace('/login');
+            } catch (err: unknown) {
+                if (!cancelled) {
+                    setError(getAuthErrorMessage(err));
+                    router.replace('/login');
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [searchParams, router]);
+
+    useEffect(() => {
+        if (!authLoading && user && !holdForFicha && !stayOnLogin) {
             const next = safeInternalNextPath(searchParams.get('next'));
             if (next) {
                 router.replace(next);
@@ -98,7 +147,7 @@ export default function LoginPage() {
                 router.replace('/dashboard');
             }
         }
-    }, [authLoading, user, profileLoading, isAdmin, router, searchParams, holdForFicha]);
+    }, [authLoading, user, profileLoading, isAdmin, router, searchParams, holdForFicha, stayOnLogin]);
 
     useEffect(() => {
         setPasskeySupported(typeof window !== 'undefined' && 'PublicKeyCredential' in window);

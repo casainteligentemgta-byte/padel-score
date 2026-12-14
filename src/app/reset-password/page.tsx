@@ -7,7 +7,7 @@ import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { SIGNUP_PASSWORD_REQUIREMENTS, validateSignupPassword } from '@/lib/authValidators';
 import { SignupPasswordValidator } from '@/components/SignupPasswordValidator';
-import { getAuthErrorMessage } from '@/lib/authErrorMessages';
+import { AUTH_LINK_EXPIRED_MESSAGE, getAuthErrorMessage } from '@/lib/authErrorMessages';
 import BouncingBall from '@/components/BouncingBall';
 import Link from 'next/link';
 
@@ -44,11 +44,16 @@ function ResetPasswordForm() {
         const hash = parseHashParams();
         const search = new URLSearchParams(window.location.search);
         const code = search.get('code');
-        const type = search.get('type') || hash.get('type');
+        const tokenHash = search.get('token_hash') || hash.get('token_hash');
+        const type = (search.get('type') || hash.get('type') || '').toLowerCase();
+        const errorCode = search.get('error') || hash.get('error');
         const errorDescription = search.get('error_description') || hash.get('error_description');
 
-        if (errorDescription) {
-            setError(decodeURIComponent(errorDescription.replace(/\+/g, ' ')));
+        if (errorDescription || errorCode) {
+            const decoded = errorDescription
+                ? decodeURIComponent(errorDescription.replace(/\+/g, ' '))
+                : errorCode;
+            setError(getAuthErrorMessage({ code: errorCode, message: decoded }) || AUTH_LINK_EXPIRED_MESSAGE);
             setChecking(false);
             return;
         }
@@ -58,6 +63,9 @@ function ResetPasswordForm() {
                 setReady(true);
                 setChecking(false);
                 setError(null);
+                if (window.location.search || window.location.hash) {
+                    window.history.replaceState({}, '', '/reset-password');
+                }
             }
         };
 
@@ -73,8 +81,13 @@ function ResetPasswordForm() {
 
         (async () => {
             try {
-                const { data: { session: existing } } = await supabase.auth.getSession();
-                if (existing) {
+                // Cross-device: el correo de recovery trae token_hash (no hay code verifier PKCE).
+                if (tokenHash && (type === 'recovery' || !type)) {
+                    const { error: otpErr } = await supabase.auth.verifyOtp({
+                        token_hash: tokenHash,
+                        type: 'recovery',
+                    });
+                    if (otpErr) throw otpErr;
                     markReady();
                     return;
                 }
@@ -88,14 +101,19 @@ function ResetPasswordForm() {
                     markReady();
                     return;
                 }
+                const { data: { session: existing } } = await supabase.auth.getSession();
+                if (existing) {
+                    markReady();
+                    return;
+                }
                 if (!cancelled) {
                     setChecking(false);
-                    setError('El enlace de recuperación no es válido o ya expiró. Solicita uno nuevo.');
+                    setError(AUTH_LINK_EXPIRED_MESSAGE);
                 }
             } catch (e) {
                 if (!cancelled) {
                     setChecking(false);
-                    setError(getAuthErrorMessage(e) || 'No se pudo validar el enlace de recuperación.');
+                    setError(getAuthErrorMessage(e) || AUTH_LINK_EXPIRED_MESSAGE);
                 }
             }
         })();

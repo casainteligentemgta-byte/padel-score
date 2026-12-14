@@ -3,6 +3,7 @@ import { PartnerConfirmedEmail } from '@/emails/PartnerConfirmedEmail';
 import { NextResponse } from 'next/server';
 import { isGuardResponse, requireAuth } from '@/lib/apiGuard';
 import { getAppBaseUrl } from '@/lib/brand';
+import { getResendFromEmail } from '@/lib/resendFrom';
 
 export async function POST(req: Request) {
     const auth = await requireAuth(req);
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
         const hubUrl = `${getAppBaseUrl()}/dashboard`;
 
         await resend.emails.send({
-            from: process.env.RESEND_FROM_EMAIL || 'Smart Padel <onboarding@resend.dev>',
+            from: getResendFromEmail(),
             to: [dest],
             subject: `🎾 ¡Pareja Confirmada! - ${tournamentName}`,
             react: PartnerConfirmedEmail({ guestName, tournamentName, hubUrl }),

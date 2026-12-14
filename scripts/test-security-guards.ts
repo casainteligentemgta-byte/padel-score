@@ -13,6 +13,8 @@ import {
   toCaracasDateString,
 } from '../src/lib/caracasTime';
 import { validateSignupPassword } from '../src/lib/authValidators';
+import { AUTH_LINK_EXPIRED_MESSAGE, getAuthErrorMessage } from '../src/lib/authErrorMessages';
+import { DEFAULT_RESEND_FROM_EMAIL, getResendFromEmail } from '../src/lib/resendFrom';
 import { canMarkInCanchaFromAuth, mayWriteMatchScore } from '../src/lib/markerAccess';
 import { timingSafeEqualString } from '../src/lib/apiGuard';
 import { isAdminAccess, isLegacyAdminEmail, isServerAdminAccess } from '../src/lib/adminAccess';
@@ -270,6 +272,48 @@ run('migración 076 fuerza pending en INSERT', () => {
   assert.match(sql, /ALTER COLUMN payment_status SET DEFAULT 'pending'/);
   assert.match(sql, /inscriptions_force_manual_pending/);
   assert.match(sql, /BEFORE INSERT ON public.inscriptions/);
+});
+
+run('reset-password verifica token_hash para recovery cross-device', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const src = readFileSync(join(here, '../src/app/reset-password/page.tsx'), 'utf8');
+  assert.match(src, /token_hash/);
+  assert.match(src, /verifyOtp/);
+  assert.match(src, /type:\s*'recovery'/);
+  assert.match(src, /exchangeCodeForSession/);
+  assert.match(src, /access_token/);
+});
+
+run('enlace de auth vencido o usado se traduce al español', () => {
+  assert.equal(
+    getAuthErrorMessage({ message: 'Email link is invalid or has expired' }),
+    AUTH_LINK_EXPIRED_MESSAGE
+  );
+  assert.equal(
+    getAuthErrorMessage({ code: 'otp_expired', message: 'Token has expired or is invalid' }),
+    AUTH_LINK_EXPIRED_MESSAGE
+  );
+  assert.equal(
+    getAuthErrorMessage({ code: 'flow_state_not_found', message: 'PKCE code verifier not found' }),
+    AUTH_LINK_EXPIRED_MESSAGE
+  );
+  assert.equal(getAuthErrorMessage({ message: 'Invalid login credentials' }), 'Email o contraseña incorrectos.');
+});
+
+run('remitente Resend no cae a onboarding@resend.dev', () => {
+  const prev = process.env.RESEND_FROM_EMAIL;
+  delete process.env.RESEND_FROM_EMAIL;
+  assert.equal(getResendFromEmail(), DEFAULT_RESEND_FROM_EMAIL);
+  assert.equal(getResendFromEmail(), 'Smartpadel <no-reply@smartpadel58.com>');
+  process.env.RESEND_FROM_EMAIL = 'Club <hola@smartpadel58.com>';
+  assert.equal(getResendFromEmail(), 'Club <hola@smartpadel58.com>');
+  if (prev === undefined) delete process.env.RESEND_FROM_EMAIL;
+  else process.env.RESEND_FROM_EMAIL = prev;
+
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sendEmail = readFileSync(join(here, '../src/app/api/send-email/route.ts'), 'utf8');
+  assert.match(sendEmail, /getResendFromEmail/);
+  assert.doesNotMatch(sendEmail, /onboarding@resend\.dev/);
 });
 
 run('recuperación de contraseña usa SITE_URL canónico', () => {

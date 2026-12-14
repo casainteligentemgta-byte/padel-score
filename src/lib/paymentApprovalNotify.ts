@@ -2,6 +2,7 @@ import { Resend } from 'resend';
 import { getAppBaseUrl } from '@/lib/brand';
 import { sanitizeString } from '@/lib/apiValidation';
 import { sendPaymentStatusUpdateMessage } from '@/services/whatsappService';
+import { getResendFromEmail } from '@/lib/resendFrom';
 
 export type PaymentNotifyStatus =
     | 'paid'
@@ -91,7 +92,7 @@ export async function sendPaymentApprovedEmail(params: {
     try {
         const resend = new Resend(apiKey);
         const { error } = await resend.emails.send({
-            from: process.env.RESEND_FROM_EMAIL || 'Smart Padel Pro <notifications@resend.dev>',
+            from: getResendFromEmail(),
             to: [dest],
             subject: `Pago aprobado — ${sanitizeString(params.tournamentName) || 'torneo'}`,
             html: paymentApprovedEmailHtml({
