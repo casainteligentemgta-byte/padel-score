@@ -17,7 +17,7 @@ import {
     Shield
 } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
-import { isValidEmail, isValidPassword, validateSignupPassword } from '@/lib/authValidators';
+import { isValidEmail, isValidPassword, PASSWORD_RECOVERY_SENT_MESSAGE, validateSignupPassword } from '@/lib/authValidators';
 import { SignupPasswordValidator } from '@/components/SignupPasswordValidator';
 import { getAuthErrorMessage } from '@/lib/authErrorMessages';
 import { useRouter } from 'next/navigation';
@@ -82,7 +82,7 @@ export default function HomePage() {
         setError(null);
         try {
             await forgotPassword(formData.email);
-            setSuccess('Email de recuperación enviado. Revisa tu bandeja de entrada (y spam).');
+            setSuccess(PASSWORD_RECOVERY_SENT_MESSAGE);
         } catch (err: any) {
             console.error('[Home] forgotPassword', err);
             setError(getAuthErrorMessage(err) || 'Error al enviar el correo de recuperación.');
@@ -181,7 +181,7 @@ export default function HomePage() {
     }
 
     return (
-        <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center relative overflow-hidden px-6 py-12 font-outfit">
+        <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center text-center relative overflow-hidden px-6 py-12 font-outfit">
 
             {/* Grid Aura Background */}
             <div className="absolute inset-0 pointer-events-none">
@@ -195,7 +195,7 @@ export default function HomePage() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                className="relative z-10 w-full max-w-md"
+                className="relative z-10 mx-auto w-full max-w-md text-center"
             >
                 {/* Header Section */}
                 <div className="flex flex-col items-center mb-10 text-center">
@@ -255,7 +255,7 @@ export default function HomePage() {
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-5">
+                        <form onSubmit={handleSubmit} className="space-y-5 text-left">
                             <AnimatePresence mode="wait">
                                 {!isLogin && (
                                     <motion.div
@@ -329,7 +329,7 @@ export default function HomePage() {
                                     >
                                         <div className={`flex items-start gap-3 p-4 rounded-3xl border ${error ? 'bg-red-500/5 border-red-500/10' : 'bg-padel-primary/5 border-padel-primary/10'}`}>
                                             {error ? <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" /> : <CheckCircle2 className="w-4 h-4 text-padel-primary shrink-0 mt-0.5" />}
-                                            <p className={`text-[10px] font-bold uppercase tracking-widest ${error ? 'text-red-400' : 'text-padel-primary'}`}>{error || success}</p>
+                                            <p className={`text-sm font-bold leading-snug ${error ? 'text-red-400' : 'text-padel-primary'}`}>{error || success}</p>
                                         </div>
                                     </motion.div>
                                 )}

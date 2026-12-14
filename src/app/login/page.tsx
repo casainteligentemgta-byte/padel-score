@@ -19,7 +19,7 @@ import {
     Fingerprint,
 } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
-import { isValidEmail, isValidPassword, SIGNUP_PASSWORD_REQUIREMENTS, validateSignupPassword } from '@/lib/authValidators';
+import { isValidEmail, isValidPassword, PASSWORD_RECOVERY_SENT_MESSAGE, SIGNUP_PASSWORD_REQUIREMENTS, validateSignupPassword } from '@/lib/authValidators';
 import { getAuthErrorMessage } from '@/lib/authErrorMessages';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -133,7 +133,7 @@ export default function LoginPage() {
         setError(null);
         try {
             await forgotPassword(formData.email);
-            setSuccess('Email de recuperación enviado. Revisa tu bandeja de entrada (y spam). El enlace abre /reset-password.');
+            setSuccess(PASSWORD_RECOVERY_SENT_MESSAGE);
         } catch (err: any) {
             console.error('[Login] forgotPassword', err);
             setError(getAuthErrorMessage(err) || 'Error al enviar el correo de recuperación.');
@@ -296,7 +296,7 @@ export default function LoginPage() {
 
     if (authLoading) {
         return (
-            <div className="h-dvh bg-[#050505] flex items-center justifyCenter">
+            <div className="h-dvh bg-[#050505] flex items-center justify-center">
                 <BouncingBall size={40} bounceHeight={2} />
             </div>
         );
@@ -304,7 +304,7 @@ export default function LoginPage() {
 
     return (
         <div
-            className={`min-h-screen text-white flex flex-col items-center justify-center relative overflow-hidden px-6 py-12 font-outfit transition-colors duration-500 ${
+            className={`min-h-screen text-white flex flex-col items-center justify-center text-center relative overflow-hidden px-6 py-12 font-outfit transition-colors duration-500 ${
                 isGlass ? 'bg-[#050505]' : 'bg-[#0a0a0a]'
             }`}
         >
@@ -384,7 +384,7 @@ export default function LoginPage() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                className="relative z-10 w-full max-w-md"
+                className="relative z-10 mx-auto w-full max-w-md text-center"
             >
                 {/* Header Section */}
                 <div className="flex flex-col items-center mb-10 text-center">
@@ -464,7 +464,7 @@ export default function LoginPage() {
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-4">
+                        <form onSubmit={handleSubmit} className="space-y-4 text-left">
                             <AnimatePresence mode="wait">
                                 {!isLogin && (
                                     <motion.div
@@ -542,9 +542,9 @@ export default function LoginPage() {
                                         exit={{ opacity: 0, height: 0 }}
                                         className="overflow-hidden"
                                     >
-                                        <div className={`flex items-start gap-3 p-4 rounded-2xl mt-2 border ${error ? 'bg-red-500/10 border-red-500/20' : 'bg-padel-primary/10 border-padel-primary/20'}`}>
+                                        <div className={`flex items-start justify-center gap-3 p-4 rounded-2xl mt-2 border ${error ? 'bg-red-500/10 border-red-500/20' : 'bg-padel-primary/10 border-padel-primary/20'}`}>
                                             {error ? <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" /> : <CheckCircle2 className="w-4 h-4 text-padel-primary shrink-0 mt-0.5" />}
-                                            <p className={`text-[10px] font-black uppercase tracking-tight ${error ? 'text-red-300' : 'text-padel-primary'}`}>{error || success}</p>
+                                            <p className={`text-left text-sm font-bold leading-snug ${error ? 'text-red-300' : 'text-padel-primary'}`}>{error || success}</p>
                                         </div>
                                     </motion.div>
                                 )}
@@ -566,7 +566,7 @@ export default function LoginPage() {
                                             }}
                                             className="mt-1 w-5 h-5 rounded border-2 border-white/10 accent-[#ccff00]"
                                         />
-                                        <div className="min-w-0">
+                                        <div className="min-w-0 text-left sm:text-center">
                                             <p className="text-xs text-white/90 leading-snug font-normal">
                                                 Declaro haber leido, comprendido y aceptado los <span className="underline">Términos y Condiciones</span> y la <span className="underline">Politica de Privacidad</span>.
                                             </p>

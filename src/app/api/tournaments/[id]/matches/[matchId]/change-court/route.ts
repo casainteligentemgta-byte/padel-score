@@ -6,6 +6,7 @@ import {
     buildPizarraCanchaPayload,
     matchCourtNumber,
 } from '@/lib/buildPizarraCanchaFromMatch';
+import { mayWriteMatchScore } from '@/lib/markerAccess';
 
 type Ctx = { params: Promise<{ id: string; matchId: string }> };
 
@@ -57,11 +58,18 @@ export async function POST(req: Request, ctx: Ctx) {
     const markerCanchas: string[] = Array.isArray(prof?.marker_canchas) ? prof.marker_canchas : [];
     const canchaFromId = `cancha_${fromCourt}`;
 
-    const isOwner = tRow.owner_id === auth.uid;
     const isAdmin = isServerAdminAccess(role, auth.email);
-    const isMarkerHere = role === 'marker' && markerCanchas.includes(canchaFromId);
-
-    if (!isOwner && !isAdmin && !isMarkerHere) {
+    if (
+        !mayWriteMatchScore({
+            isAdmin,
+            role,
+            markerCanchas,
+            canchaId: canchaFromId,
+            userId: auth.uid,
+            tournamentOwnerId: tRow.owner_id,
+            email: auth.email,
+        })
+    ) {
         return NextResponse.json(
             { error: 'No autorizado para trasladar este partido desde esta cancha.' },
             { status: 403 }

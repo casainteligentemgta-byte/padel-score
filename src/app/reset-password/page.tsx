@@ -145,12 +145,12 @@ function ResetPasswordForm() {
     }
 
     return (
-        <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#050505] px-6 py-12 text-white">
+        <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#050505] px-6 py-12 text-center text-white">
             <div className="absolute inset-0 pointer-events-none opacity-[0.03]" style={{ backgroundImage: 'linear-gradient(to right, #ccff00 1px, transparent 1px), linear-gradient(to bottom, #ccff00 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
             <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="relative z-10 w-full max-w-md"
+                className="relative z-10 mx-auto w-full max-w-md text-center"
             >
                 <h1 className="mb-2 text-center text-3xl font-black italic uppercase tracking-tighter">
                     Nueva <span className="text-padel-primary">contraseña</span>
@@ -173,7 +173,7 @@ function ResetPasswordForm() {
                         </Link>
                     </div>
                 ) : (
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-4 text-left">
                         <div className="relative">
                             <Lock className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-padel-primary/70" />
                             <input
@@ -206,7 +206,7 @@ function ResetPasswordForm() {
                         {error ? (
                             <div className="flex items-start gap-2 rounded-2xl border border-red-500/20 bg-red-500/10 p-3">
                                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-                                <p className="text-[11px] font-bold uppercase tracking-wide text-red-300">{error}</p>
+                                <p className="text-left text-sm font-bold leading-snug text-red-300">{error}</p>
                             </div>
                         ) : null}
                         <button

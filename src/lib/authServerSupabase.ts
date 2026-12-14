@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { isServerAdminAccess } from '@/lib/adminAccess';
 import { getAccessTokenFromRequest } from '@/lib/authCookie';
+import { markerCanchaList } from '@/lib/markerAccess';
 
 type Request = globalThis.Request;
 
@@ -21,7 +22,7 @@ function getRequestToken(req: Request): string | null {
 }
 
 export type AuthUser = { uid: string; email?: string };
-export type AuthUserWithRole = AuthUser & { role: string };
+export type AuthUserWithRole = AuthUser & { role: string; markerCanchas: string[] };
 
 /**
  * Obtiene el usuario a partir del JWT de Supabase (Bearer token).
@@ -52,12 +53,12 @@ export async function getAuthUserWithRoleFromToken(token: string | null | undefi
     const user = await getAuthUserFromToken(token);
     if (!user) return null;
     if (isServerAdminAccess(undefined, user.email)) {
-        return { ...user, role: 'admin' };
+        return { ...user, role: 'admin', markerCanchas: [] };
     }
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
     if (!url || !key) {
-        return { ...user, role: 'player' };
+        return { ...user, role: 'player', markerCanchas: [] };
     }
     try {
         const clientWithToken = createClient(url, key, {
@@ -65,14 +66,14 @@ export async function getAuthUserWithRoleFromToken(token: string | null | undefi
         });
         const { data: profile } = await clientWithToken
             .from('profiles')
-            .select('role')
+            .select('role, marker_canchas')
             .eq('id', user.uid)
             .single();
         const dbRole = (profile?.role as string) ?? 'player';
         const role = isServerAdminAccess(dbRole, user.email) ? 'admin' : dbRole;
-        return { ...user, role };
+        return { ...user, role, markerCanchas: markerCanchaList(profile?.marker_canchas) };
     } catch {
-        return { ...user, role: 'player' };
+        return { ...user, role: 'player', markerCanchas: [] };
     }
 }
 

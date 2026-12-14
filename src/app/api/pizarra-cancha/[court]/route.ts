@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseServiceClient } from '@/lib/supabase/server';
 
+/** Lectura pública para TV/pizarra. La escritura va por POST/DELETE /api/pizarra-cancha. */
 export async function GET(
     _req: Request,
     { params }: { params: Promise<{ court: string }> }

@@ -103,7 +103,7 @@ export default function RefereeScoreboard() {
         return list;
     }, [tournament?.matches, match?.id, matchCourt, impliedCourtCount]);
 
-    /** Misma puerta que `/marker/[canchaId]`: admin, dueño del torneo, o `canMarkInCancha` (en Auth incluye usuario autenticado). */
+    /** Admin, dueño/organizador del torneo, o marker asignado a esa pista. */
     const canControl =
         !!user &&
         (isAdmin || tournament?.ownerId === user?.uid || canMarkInCancha(`cancha_${matchCourt}`));

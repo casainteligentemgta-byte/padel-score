@@ -12,14 +12,14 @@ export function SignupPasswordValidator({ password }: { password: string }) {
     );
     const score = checks.filter((check) => check.isMet).length;
     const isStrong = score === SIGNUP_PASSWORD_REQUIREMENTS.length;
-    const barColor = score <= 2 ? '#ef4444' : score === 3 ? '#fbbf24' : '#ccff00';
+    const barColor = score <= 1 ? '#ef4444' : score === 2 ? '#fbbf24' : '#ccff00';
 
     return (
         <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
-            className="mt-4 p-4 rounded-2xl bg-[#0d0d0d] border border-white/5"
+            className="mt-4 p-4 rounded-2xl bg-[#0d0d0d] border border-white/5 text-left"
         >
             <div className="flex items-center gap-2.5 mb-3">
                 <ShieldCheck className={`w-5 h-5 ${isStrong ? 'text-[#ccff00]' : 'text-zinc-500'}`} />

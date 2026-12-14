@@ -13,6 +13,7 @@ import {
   toCaracasDateString,
 } from '../src/lib/caracasTime';
 import { validateSignupPassword } from '../src/lib/authValidators';
+import { canMarkInCanchaFromAuth, mayWriteMatchScore } from '../src/lib/markerAccess';
 import { timingSafeEqualString } from '../src/lib/apiGuard';
 import { isAdminAccess, isLegacyAdminEmail, isServerAdminAccess } from '../src/lib/adminAccess';
 import { ACCESS_TOKEN_COOKIE, getAccessTokenFromRequest } from '../src/lib/authCookie';
@@ -215,12 +216,49 @@ run('reserva de invitación 2h con timestamp naive UTC', () => {
   assert.equal(invitationExpiryMs({ created_at: created }), Date.parse('2026-11-04T20:00:00Z'));
 });
 
-run('contraseña de registro unificada 8-16 con complejidad', () => {
-  assert.equal(validateSignupPassword('Abc1!xxx').valid, true);
-  assert.equal(validateSignupPassword('abc1!xxx').valid, false);
+run('contraseña de registro 8-72 con letra y número', () => {
+  assert.equal(validateSignupPassword('clave123').valid, true);
+  assert.equal(validateSignupPassword('abc1!xxx').valid, true);
+  assert.equal(validateSignupPassword('Abcdefghijklmno1!').valid, true);
   assert.equal(validateSignupPassword('Abcdefgh').valid, false);
+  assert.equal(validateSignupPassword('12345678').valid, false);
   assert.equal(validateSignupPassword('Ab1!x').valid, false);
-  assert.equal(validateSignupPassword('Abcdefghijklmno1!').valid, false);
+  assert.equal(validateSignupPassword('a'.repeat(73) + '1').valid, false);
+});
+
+run('migración 079 no toca SELECT público de pizarra', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sql = readFileSync(
+    join(here, '../supabase/migrations/079_pizarra_marker_cancha_write.sql'),
+    'utf8'
+  );
+  assert.match(sql, /can_write_marker_cancha/);
+  assert.match(sql, /SELECT sigue público/);
+  assert.doesNotMatch(sql, /DROP POLICY IF EXISTS "pizarra_cancha_select_public"/);
+  assert.doesNotMatch(sql, /DROP POLICY IF EXISTS "pizarra_cancha_state_select_public"/);
+});
+
+run('marcador solo admin o marker de esa cancha', () => {
+  assert.equal(canMarkInCanchaFromAuth({ isAdmin: false, role: 'player', canchaId: 'cancha_1' }), false);
+  assert.equal(canMarkInCanchaFromAuth({ isAdmin: true, role: 'player', canchaId: 'cancha_1' }), true);
+  assert.equal(
+    canMarkInCanchaFromAuth({ isAdmin: false, role: 'marker', markerCanchas: ['cancha_2'], canchaId: 'cancha_1' }),
+    false
+  );
+  assert.equal(
+    canMarkInCanchaFromAuth({ isAdmin: false, role: 'marker', markerCanchas: ['cancha_1'], canchaId: '1' }),
+    true
+  );
+  assert.equal(
+    mayWriteMatchScore({
+      isAdmin: false,
+      role: 'player',
+      canchaId: 'cancha_1',
+      userId: 'u1',
+      tournamentOwnerId: 'u1',
+    }),
+    true
+  );
 });
 
 run('migración 076 fuerza pending en INSERT', () => {
